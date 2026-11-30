@@ -538,28 +538,49 @@
       <!-- Dynamic Emergency Alert Popup Modal (client-controlled) -->
       <div 
         v-if="popup && popupOpen" 
-        class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+        @click.self="popupOpen = false"
+        class="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4"
       >
-        <div class="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl w-full max-w-md shadow-2xl p-6 relative">
-          <button 
-            @click="popupOpen = false" 
-            class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200"
-          >
-            ✕
-          </button>
-          <span class="px-2 py-0.5 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400 border border-red-100 dark:border-red-900/30 text-[8px] font-extrabold rounded uppercase tracking-wider">
-            Pengumuman Darurat
-          </span>
-          <h3 class="font-extrabold text-gray-800 dark:text-zinc-50 text-base mt-2 leading-snug">
-            {{ popup.title }}
-          </h3>
-          <p class="text-xs text-gray-500 dark:text-zinc-400 mt-3 leading-relaxed">
-            {{ popup.content }}
-          </p>
-          <div class="flex justify-end mt-6">
+        <div class="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden relative">
+          <!-- Modal Header -->
+          <div class="px-5 pt-5 pb-3 sm:px-6 sm:pt-6 border-b border-gray-100 dark:border-zinc-800/80 flex items-start justify-between gap-3 shrink-0">
+            <div>
+              <span
+                class="inline-block px-2.5 py-0.5 border text-[9px] font-extrabold rounded-full uppercase tracking-wider"
+                :class="{
+                  'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400 border-red-200 dark:border-red-900/40': popup.priority === 'urgent',
+                  'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border-amber-200 dark:border-amber-900/40': popup.priority === 'high',
+                  'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400 border-sky-200 dark:border-sky-900/40': popup.priority !== 'urgent' && popup.priority !== 'high'
+                }"
+              >
+                {{ popup.priority === 'urgent' ? 'Pengumuman Darurat' : (popup.priority === 'high' ? 'Pengumuman Penting' : 'Pengumuman Resmi') }}
+              </span>
+              <h3 class="font-extrabold text-gray-900 dark:text-zinc-50 text-base sm:text-lg mt-2 leading-snug">
+                {{ popup.title }}
+              </h3>
+            </div>
+            <button 
+              @click="popupOpen = false" 
+              aria-label="Tutup pengumuman"
+              class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 transition shrink-0 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+
+          <!-- Modal Scrollable Body (renders HTML & images properly) -->
+          <div class="px-5 py-4 sm:px-6 overflow-y-auto flex-1">
+            <div 
+              v-html="popup.content"
+              class="prose prose-sm dark:prose-invert max-w-none text-xs sm:text-sm text-gray-600 dark:text-zinc-300 leading-relaxed [&_img]:w-full [&_img]:h-auto [&_img]:max-h-[55vh] [&_img]:object-contain [&_img]:rounded-2xl [&_img]:mx-auto [&_img]:my-2 [&_p:empty]:hidden"
+            ></div>
+          </div>
+
+          <!-- Modal Footer -->
+          <div class="px-5 py-3.5 sm:px-6 sm:py-4 border-t border-gray-100 dark:border-zinc-800/80 bg-gray-50/70 dark:bg-zinc-900/80 flex justify-end shrink-0">
             <button 
               @click="popupOpen = false"
-              class="px-4 py-2 bg-gray-900 dark:bg-zinc-800 hover:bg-gray-800 text-white text-xs font-bold rounded-xl transition"
+              class="w-full sm:w-auto px-5 py-2.5 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900 text-xs font-bold rounded-xl transition cursor-pointer active:scale-95"
             >
               Saya Mengerti
             </button>
