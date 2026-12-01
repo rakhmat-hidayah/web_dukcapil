@@ -79,13 +79,13 @@ Route::get('/downloads', [\App\Http\Controllers\Public\DownloadCenterController:
 Route::get('/downloads/check/{id}', [\App\Http\Controllers\Public\DownloadController::class, 'check'])->name('public.downloads.check');
 Route::get('/downloads/stream/{id}', [\App\Http\Controllers\Public\DownloadController::class, 'stream'])->name('public.downloads.stream');
 Route::get('/contact', [\App\Http\Controllers\Public\ContactController::class, 'index'])->name('public.contact');
-Route::get('/search', [\App\Http\Controllers\Public\SearchController::class, 'search'])->name('public.search');
+Route::get('/search', [\App\Http\Controllers\Public\SearchController::class, 'search'])->middleware('throttle:30,1')->name('public.search');
 Route::get('/statistik-kependudukan', [\App\Http\Controllers\Public\DemographicController::class, 'statistics'])->name('public.statistics');
 
 // ── Online Queue & Document Pre-verification (Public Portal) ─────────
 Route::prefix('layanan/antrian')->name('queue.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Public\Queue\QueueInfoController::class, 'index'])->name('index');
-    Route::post('/cek-status', [\App\Http\Controllers\Public\Queue\QueueInfoController::class, 'checkStatus'])->name('check');
+    Route::post('/cek-status', [\App\Http\Controllers\Public\Queue\QueueInfoController::class, 'checkStatus'])->middleware('throttle:20,1')->name('check');
 
     // Application creation (Requires mobile device, active applicant account & verified identity)
     Route::middleware(['applicant.mobile', 'applicant.device', 'applicant.verified'])->group(function () {
@@ -167,7 +167,7 @@ Route::get('/ppid/informasi-publik', [\App\Http\Controllers\Public\PpidControlle
 Route::get('/ppid/prosedur', [\App\Http\Controllers\Public\PpidController::class, 'prosedur'])->name('public.ppid.prosedur');
 Route::get('/ppid/layanan-informasi', [\App\Http\Controllers\Public\PpidController::class, 'layananInformasi'])->name('public.ppid.layanan-informasi');
 Route::get('/ppid/permohonan', [\App\Http\Controllers\Public\PpidController::class, 'requestForm'])->name('public.ppid.request');
-Route::post('/ppid/permohonan', [\App\Http\Controllers\Public\PpidController::class, 'submitRequest'])->name('public.ppid.request.submit');
+Route::post('/ppid/permohonan', [\App\Http\Controllers\Public\PpidController::class, 'submitRequest'])->middleware('throttle:10,1')->name('public.ppid.request.submit');
 Route::get('/ppid/permohonan/sukses/{ticket}', [\App\Http\Controllers\Public\PpidController::class, 'requestSuccess'])->name('public.ppid.request.success');
 Route::get('/ppid/lacak', [\App\Http\Controllers\Public\PpidController::class, 'trackRequest'])->name('public.ppid.track');
 Route::get('/ppid/{slug}', [\App\Http\Controllers\Public\PpidController::class, 'page'])->name('public.ppid.page');
@@ -176,10 +176,10 @@ Route::get('/ppid-response/{request}/download', [\App\Http\Controllers\Public\Pp
 
 // Public Complaint System
 Route::get('/pengaduan', [\App\Http\Controllers\Public\ComplaintController::class, 'create'])->name('public.complaint.create');
-Route::post('/pengaduan', [\App\Http\Controllers\Public\ComplaintController::class, 'store'])->name('public.complaint.store');
+Route::post('/pengaduan', [\App\Http\Controllers\Public\ComplaintController::class, 'store'])->middleware('throttle:10,1')->name('public.complaint.store');
 Route::get('/pengaduan/sukses/{ticket}', [\App\Http\Controllers\Public\ComplaintController::class, 'success'])->name('public.complaint.success');
 Route::get('/pengaduan/lacak', [\App\Http\Controllers\Public\ComplaintController::class, 'trackForm'])->name('public.complaint.track');
-Route::post('/pengaduan/lacak', [\App\Http\Controllers\Public\ComplaintController::class, 'trackSearch'])->name('public.complaint.track.search');
+Route::post('/pengaduan/lacak', [\App\Http\Controllers\Public\ComplaintController::class, 'trackSearch'])->middleware('throttle:20,1')->name('public.complaint.track.search');
 Route::get('/pengaduan/status/{ticket}', [\App\Http\Controllers\Public\ComplaintController::class, 'status'])->name('public.complaint.status');
 
 // CAPTCHA Routes
@@ -206,7 +206,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     // Guest Admin
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-        Route::post('/login', [AuthController::class, 'login'])->name('login.store');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1')->name('login.store');
 
         // Two-Factor Authentication Challenge (Step 2 of Login)
         Route::get('/login/two-factor', [AuthController::class, 'showTwoFactorChallenge'])->name('login.two-factor');
