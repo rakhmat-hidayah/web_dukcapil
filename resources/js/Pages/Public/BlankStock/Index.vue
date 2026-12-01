@@ -234,6 +234,29 @@
         </div>
 
         <template v-else>
+          <!-- Grafik Trend Penggunaan Blangko -->
+          <div class="rounded-xl sm:rounded-2xl border border-gray-100 dark:border-zinc-800 bg-gradient-to-b from-slate-50/60 to-white dark:from-zinc-800/30 dark:to-zinc-900 p-3 sm:p-5 space-y-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 sm:gap-2">
+                <TrendingUp class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <h3 class="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-gray-700 dark:text-zinc-200">
+                  Grafik Trend {{ trendPeriodLabel }}
+                </h3>
+              </div>
+              <div class="flex items-center gap-3 text-[10px] sm:text-[11px] font-semibold text-gray-500 dark:text-zinc-400">
+                <span class="inline-flex items-center gap-1">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>
+                  Tercetak
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span>
+                  Blangko Rusak
+                </span>
+              </div>
+            </div>
+            <div ref="trendChartEl" class="w-full h-52 sm:h-64"></div>
+          </div>
+
           <!-- Mobile Card Layout (HP) - Compact -->
           <div class="md:hidden space-y-2">
             <div
@@ -408,12 +431,13 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
+import * as echarts from 'echarts';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { 
   Home, CreditCard, Clock, Ticket, Search, MessageSquare, 
-  CheckCircle2, HelpCircle, AlertTriangle, FileText, Printer 
+  CheckCircle2, HelpCircle, AlertTriangle, FileText, Printer, TrendingUp 
 } from '@lucide/vue';
 
 const props = defineProps({
@@ -561,6 +585,198 @@ const filteredTotalOut = computed(() => filteredUsed.value + filteredDamaged.val
 const filteredDamageRatio = computed(() => {
   if (filteredTotalOut.value <= 0) return '0.0';
   return ((filteredDamaged.value / filteredTotalOut.value) * 100).toFixed(1);
+});
+
+const trendPeriodLabel = computed(() => {
+  if (selectedMonth.value === 'all') {
+    return `Bulanan (${selectedYear.value})`;
+  }
+  const m = availableMonths.value.find((item) => item.month === selectedMonth.value);
+  return m ? `Harian (${m.fullLabel} ${selectedYear.value})` : `Harian (${selectedYear.value})`;
+});
+
+const trendSeriesData = computed(() => {
+  const reports = [...filteredReports.value];
+  if (reports.length === 0) return { labels: [], used: [], damaged: [] };
+
+  if (selectedMonth.value === 'all') {
+    // Agregasi per bulan (urut Jan -> Des)
+    const map = new Map();
+    for (const r of reports) {
+      const m = Number(r.usage_month || 0);
+      if (!m) continue;
+      if (!map.has(m)) {
+        map.set(m, {
+          sortKey: m,
+          label: r.month_short || String(m),
+          used: 0,
+          damaged: 0,
+        });
+      }
+      const entry = map.get(m);
+      entry.used += Number(r.quantity_used || 0);
+      entry.damaged += Number(r.quantity_damaged || 0);
+    }
+    const sorted = Array.from(map.values()).sort((a, b) => a.sortKey - b.sortKey);
+    return {
+      labels: sorted.map((x) => x.label),
+      used: sorted.map((x) => x.used),
+      damaged: sorted.map((x) => x.damaged),
+    };
+  }
+
+  // Agregasi per tanggal (urut kronologis lama -> baru)
+  const map = new Map();
+  for (const r of reports) {
+    const key = r.usage_date || r.usage_date_formatted;
+    if (!map.has(key)) {
+      const shortDate = r.usage_date_formatted
+        ? r.usage_date_formatted.replace(/\s+\d{4}$/, '')
+        : key;
+      map.set(key, {
+        sortKey: r.usage_date || '',
+        label: shortDate,
+        used: 0,
+        damaged: 0,
+      });
+    }
+    const entry = map.get(key);
+    entry.used += Number(r.quantity_used || 0);
+    entry.damaged += Number(r.quantity_damaged || 0);
+  }
+  const sorted = Array.from(map.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  return {
+    labels: sorted.map((x) => x.label),
+    used: sorted.map((x) => x.used),
+    damaged: sorted.map((x) => x.damaged),
+  };
+});
+
+const trendChartEl = ref(null);
+let trendChart = null;
+
+const renderTrendChart = () => {
+  if (!trendChartEl.value || filteredReports.value.length === 0) {
+    if (trendChart) {
+      trendChart.dispose();
+      trendChart = null;
+    }
+    return;
+  }
+
+  if (!trendChart) {
+    trendChart = echarts.init(trendChartEl.value);
+  }
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const axisLabelColor = isDark ? '#a1a1aa' : '#64748b';
+  const splitLineColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+  const { labels, used, damaged } = trendSeriesData.value;
+
+  trendChart.setOption({
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: isDark ? '#18181b' : '#ffffff',
+      borderColor: isDark ? '#27272a' : '#e2e8f0',
+      textStyle: {
+        color: isDark ? '#f4f4f5' : '#0f172a',
+        fontSize: 12,
+      },
+      formatter: (params) => {
+        if (!params || params.length === 0) return '';
+        const title = params[0].axisValue;
+        const usedVal = params.find((p) => p.seriesName === 'Tercetak')?.value ?? 0;
+        const dmgVal = params.find((p) => p.seriesName === 'Blangko Rusak')?.value ?? 0;
+        const total = Number(usedVal) + Number(dmgVal);
+        return `
+          <div style="font-weight:700;margin-bottom:4px;">${title}</div>
+          <div style="display:flex;justify-content:space-between;gap:14px;">
+            <span>● Tercetak:</span><strong style="color:#2563eb;">${formatNumber(usedVal)} kpg</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:14px;">
+            <span>■ Rusak:</span><strong style="color:#e11d48;">${formatNumber(dmgVal)} kpg</strong>
+          </div>
+          <div style="border-top:1px solid ${splitLineColor};margin-top:4px;padding-top:4px;display:flex;justify-content:space-between;gap:14px;">
+            <span>Total Terpakai:</span><strong>${formatNumber(total)} kpg</strong>
+          </div>
+        `;
+      },
+    },
+    grid: {
+      top: 16,
+      right: 12,
+      bottom: 24,
+      left: 10,
+      containLabel: true,
+    },
+    xAxis: {
+      type: 'category',
+      data: labels,
+      axisLine: { lineStyle: { color: splitLineColor } },
+      axisTick: { show: false },
+      axisLabel: {
+        color: axisLabelColor,
+        fontSize: 10,
+      },
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: splitLineColor, type: 'dashed' } },
+      axisLabel: {
+        color: axisLabelColor,
+        fontSize: 10,
+      },
+    },
+    series: [
+      {
+        name: 'Tercetak',
+        type: 'line',
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 7,
+        data: used,
+        itemStyle: { color: '#2563eb' },
+        lineStyle: { width: 3, color: '#2563eb' },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(37, 99, 235, 0.28)' },
+            { offset: 1, color: 'rgba(37, 99, 235, 0.02)' },
+          ]),
+        },
+      },
+      {
+        name: 'Blangko Rusak',
+        type: 'bar',
+        barMaxWidth: 16,
+        data: damaged,
+        itemStyle: {
+          color: '#e11d48',
+          borderRadius: [4, 4, 0, 0],
+        },
+      },
+    ],
+  }, true);
+};
+
+const handleResize = () => {
+  trendChart?.resize();
+};
+
+onMounted(() => {
+  nextTick(() => renderTrendChart());
+  window.addEventListener('resize', handleResize);
+});
+
+watch(trendSeriesData, () => {
+  nextTick(() => renderTrendChart());
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize);
+  if (trendChart) {
+    trendChart.dispose();
+    trendChart = null;
+  }
 });
 
 const formatNumber = (num) => {
