@@ -160,24 +160,84 @@
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+            <span class="px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-lg sm:rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[9.5px] sm:text-[11px] font-bold text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">
+              Cetak: <strong class="font-mono ml-0.5">{{ formatNumber(filteredUsed) }}</strong>
+            </span>
             <span class="px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-lg sm:rounded-xl bg-slate-100 dark:bg-zinc-800 text-[9.5px] sm:text-[11px] font-bold text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700">
-              Terpakai: <strong class="font-mono text-slate-950 dark:text-white">{{ formatNumber(totalMonthlyOut) }}</strong>
+              Total Terpakai: <strong class="font-mono text-slate-950 dark:text-white ml-0.5">{{ formatNumber(filteredTotalOut) }}</strong>
             </span>
             <span class="px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-lg sm:rounded-xl bg-rose-50 dark:bg-rose-950/50 text-[9.5px] sm:text-[11px] font-bold text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60">
-              Rusak: <strong class="font-mono">{{ damageRatio }}%</strong>
+              Rusak: <strong class="font-mono ml-0.5">{{ formatNumber(filteredDamaged) }} ({{ filteredDamageRatio }}%)</strong>
             </span>
           </div>
         </div>
 
-        <div v-if="usageReports.length === 0" class="py-10 text-center text-xs text-gray-400 dark:text-zinc-500 bg-gray-50/70 dark:bg-zinc-800/30 rounded-2xl border border-dashed border-gray-200 dark:border-zinc-800">
-          Belum ada laporan penggunaan blangko yang tercatat.
+        <!-- Kategori Bulan & Tahun -->
+        <div v-if="usageReports.length > 0" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-gray-50/80 dark:bg-zinc-800/40 border border-gray-100 dark:border-zinc-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-3">
+          <!-- Pilihan Tahun -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-gray-400 dark:text-zinc-500 px-1">
+              Tahun:
+            </span>
+            <div class="flex items-center gap-1 flex-wrap">
+              <button
+                v-for="yr in availableYears"
+                :key="yr"
+                type="button"
+                @click="selectYear(yr)"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer"
+                :class="selectedYear === yr
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
+                  : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-800'"
+              >
+                {{ yr }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Pilihan Bulan -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+            <span class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-gray-400 dark:text-zinc-500 px-1 shrink-0">
+              Bulan:
+            </span>
+            <button
+              type="button"
+              @click="selectedMonth = 'all'"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition shrink-0 cursor-pointer"
+              :class="selectedMonth === 'all'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-800'"
+            >
+              Semua ({{ yearReports.length }})
+            </button>
+            <button
+              v-for="m in availableMonths"
+              :key="m.month"
+              type="button"
+              @click="selectedMonth = m.month"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition shrink-0 cursor-pointer flex items-center gap-1"
+              :class="selectedMonth === m.month
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-300 border border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-800'"
+            >
+              <span>{{ m.label }}</span>
+              <span
+                class="text-[9.5px] px-1 rounded-full font-mono"
+                :class="selectedMonth === m.month ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400'"
+              >{{ m.count }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="filteredReports.length === 0" class="py-10 text-center text-xs text-gray-400 dark:text-zinc-500 bg-gray-50/70 dark:bg-zinc-800/30 rounded-2xl border border-dashed border-gray-200 dark:border-zinc-800">
+          Belum ada laporan penggunaan blangko untuk periode yang dipilih.
         </div>
 
         <template v-else>
           <!-- Mobile Card Layout (HP) - Compact -->
           <div class="md:hidden space-y-2">
             <div
-              v-for="item in usageReports"
+              v-for="item in filteredReports"
               :key="'mob-' + item.id"
               class="rounded-xl border border-gray-100 dark:border-zinc-800 bg-gray-50/60 dark:bg-zinc-800/40 p-2.5 space-y-2"
             >
@@ -243,7 +303,7 @@
               </thead>
               <tbody class="divide-y divide-gray-100 dark:divide-zinc-800/80 text-xs">
                 <tr
-                  v-for="item in usageReports"
+                  v-for="item in filteredReports"
                   :key="item.id"
                   class="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors"
                 >
@@ -348,7 +408,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { 
@@ -429,16 +489,78 @@ const advisoryMessage = computed(() => {
   }
 });
 
-const totalMonthlyOut = computed(() => {
-  const used = Number(props.summary?.used_this_month ?? props.summary?.month_used ?? 0);
-  const damaged = Number(props.summary?.month_damaged ?? props.summary?.damaged_this_month ?? 0);
-  return used + damaged;
+const availableYears = computed(() => {
+  const years = new Set();
+  for (const r of props.usageReports || []) {
+    if (r.usage_year) years.add(Number(r.usage_year));
+  }
+  return Array.from(years).sort((a, b) => b - a);
 });
 
-const damageRatio = computed(() => {
-  const damaged = Number(props.summary?.month_damaged ?? props.summary?.damaged_this_month ?? 0);
-  if (totalMonthlyOut.value <= 0) return '0.0';
-  return ((damaged / totalMonthlyOut.value) * 100).toFixed(1);
+const selectedYear = ref(availableYears.value[0] ?? new Date().getFullYear());
+
+const yearReports = computed(() => {
+  return (props.usageReports || []).filter(
+    (r) => !selectedYear.value || Number(r.usage_year) === Number(selectedYear.value)
+  );
+});
+
+const availableMonths = computed(() => {
+  const map = new Map();
+  for (const r of yearReports.value) {
+    if (!r.usage_month) continue;
+    const m = Number(r.usage_month);
+    if (!map.has(m)) {
+      map.set(m, {
+        month: m,
+        label: r.month_short || String(m),
+        fullLabel: r.month_name || String(m),
+        count: 0,
+      });
+    }
+    map.get(m).count += 1;
+  }
+  return Array.from(map.values()).sort((a, b) => b.month - a.month);
+});
+
+const selectedMonth = ref(availableMonths.value[0]?.month ?? 'all');
+
+const selectYear = (yr) => {
+  selectedYear.value = yr;
+};
+
+watch(availableYears, (yrs) => {
+  if (yrs.length > 0 && !yrs.includes(selectedYear.value)) {
+    selectedYear.value = yrs[0];
+  }
+});
+
+watch(availableMonths, (months) => {
+  if (months.length === 0) {
+    selectedMonth.value = 'all';
+  } else if (selectedMonth.value !== 'all' && !months.some((m) => m.month === selectedMonth.value)) {
+    selectedMonth.value = months[0].month;
+  }
+});
+
+const filteredReports = computed(() => {
+  if (selectedMonth.value === 'all') return yearReports.value;
+  return yearReports.value.filter((r) => Number(r.usage_month) === Number(selectedMonth.value));
+});
+
+const filteredUsed = computed(() =>
+  filteredReports.value.reduce((acc, r) => acc + Number(r.quantity_used || 0), 0)
+);
+
+const filteredDamaged = computed(() =>
+  filteredReports.value.reduce((acc, r) => acc + Number(r.quantity_damaged || 0), 0)
+);
+
+const filteredTotalOut = computed(() => filteredUsed.value + filteredDamaged.value);
+
+const filteredDamageRatio = computed(() => {
+  if (filteredTotalOut.value <= 0) return '0.0';
+  return ((filteredDamaged.value / filteredTotalOut.value) * 100).toFixed(1);
 });
 
 const formatNumber = (num) => {

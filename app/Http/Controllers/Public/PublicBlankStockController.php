@@ -17,7 +17,7 @@ class PublicBlankStockController extends Controller
     public function index(): Response
     {
         $summary = $this->stockService->getPublicStockSummary();
-        $usageReports = $this->stockService->getPublicUsageReports(15);
+        $usageReports = $this->stockService->getPublicUsageReports(500);
 
         // Safe SEO Metadata
         $seo = [

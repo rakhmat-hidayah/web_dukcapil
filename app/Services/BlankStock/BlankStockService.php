@@ -1115,7 +1115,7 @@ class BlankStockService
      * Get safe public usage report details for transparency page.
      * Excludes internal operator PII and proof images.
      */
-    public function getPublicUsageReports(int $limit = 15): array
+    public function getPublicUsageReports(int $limit = 500): array
     {
         return Cache::remember('public_blank_usage_reports', 300, function () use ($limit) {
             return KtpBlankUsageReport::whereIn('status', [
@@ -1137,13 +1137,17 @@ class BlankStockService
                     'status',
                 ])
                 ->map(function (KtpBlankUsageReport $report) {
+                    $date = $report->usage_date ? Carbon::parse($report->usage_date) : null;
+
                     return [
                         'id'                   => $report->id,
                         'report_number'        => $report->report_number,
-                        'usage_date'           => $report->usage_date?->format('Y-m-d'),
-                        'usage_date_formatted' => $report->usage_date
-                            ? Carbon::parse($report->usage_date)->translatedFormat('d M Y')
-                            : '-',
+                        'usage_date'           => $date?->format('Y-m-d'),
+                        'usage_year'           => $date ? (int) $date->format('Y') : null,
+                        'usage_month'          => $date ? (int) $date->format('n') : null,
+                        'month_short'          => $date ? $date->translatedFormat('M') : '-',
+                        'month_name'           => $date ? $date->translatedFormat('F') : '-',
+                        'usage_date_formatted' => $date ? $date->translatedFormat('d M Y') : '-',
                         'session_name'         => $report->session_name ?: 'Sesi Harian',
                         'quantity_used'        => (int) $report->quantity_used,
                         'quantity_damaged'     => (int) $report->quantity_damaged,
