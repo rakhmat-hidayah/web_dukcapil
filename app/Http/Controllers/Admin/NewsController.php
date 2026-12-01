@@ -142,9 +142,10 @@ class NewsController extends Controller
         ]);
 
         $data = $request->except(['thumbnail', 'tag_ids', 'custom_tags']);
+        $data['content'] = \App\Services\HtmlSanitizer::clean($request->content);
         $data['slug'] = Str::slug($request->title);
         $data['user_id'] = auth()->id();
-        $data['excerpt'] = $request->excerpt ?: Str::limit(strip_tags($request->content), 200);
+        $data['excerpt'] = $request->excerpt ?: Str::limit(strip_tags($data['content']), 200);
         $data['is_featured'] = $request->boolean('is_featured');
         $data['is_breaking'] = $request->boolean('is_breaking');
 
@@ -233,8 +234,9 @@ class NewsController extends Controller
         ]);
 
         $data = $request->except(['thumbnail', 'tag_ids', 'custom_tags']);
+        $data['content'] = \App\Services\HtmlSanitizer::clean($request->content);
         $data['last_updated_user_id'] = auth()->id();
-        $data['excerpt'] = $request->excerpt ?: Str::limit(strip_tags($request->content), 200);
+        $data['excerpt'] = $request->excerpt ?: Str::limit(strip_tags($data['content']), 200);
         $data['is_featured'] = $request->boolean('is_featured');
         $data['is_breaking'] = $request->boolean('is_breaking');
 

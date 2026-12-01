@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Faq;
 use App\Services\ActivityLogger;
+use App\Services\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -58,7 +59,7 @@ class FaqController extends Controller
 
         $faq = Faq::create([
             'question' => $request->question,
-            'answer' => $request->answer,
+            'answer' => HtmlSanitizer::clean($request->answer),
             'category' => $request->category,
             'is_published' => $request->is_published,
             'sort_order' => $maxSort + 1,
@@ -81,7 +82,9 @@ class FaqController extends Controller
             'is_published' => 'required|boolean',
         ]);
 
-        $faq->update($request->only(['question', 'answer', 'category', 'is_published']));
+        $data = $request->only(['question', 'answer', 'category', 'is_published']);
+        $data['answer'] = HtmlSanitizer::clean($request->answer);
+        $faq->update($data);
 
         ActivityLogger::log("Memperbarui FAQ: {$faq->question}", $faq, 'update_faq');
 

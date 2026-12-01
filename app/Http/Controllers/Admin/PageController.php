@@ -64,6 +64,7 @@ class PageController extends Controller
         ]);
 
         $data = $request->except('og_image');
+        $data['content'] = \App\Services\HtmlSanitizer::clean($request->input('content'));
         $data['slug'] = Str::slug($request->title);
         $data['user_id'] = auth()->id();
 
@@ -112,6 +113,7 @@ class PageController extends Controller
         ]);
 
         $data = $request->except('og_image');
+        $data['content'] = \App\Services\HtmlSanitizer::clean($request->input('content'));
         $data['slug'] = Str::slug($request->title);
 
         if ($request->status === 'published' && !$page->published_at && !$request->published_at) {

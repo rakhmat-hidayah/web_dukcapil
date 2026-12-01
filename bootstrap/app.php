@@ -24,13 +24,6 @@ return Application::configure(basePath: dirname(__DIR__))
             users: '/admin/dashboard',
         );
 
-        $middleware->validateCsrfTokens(except: [
-            'layanan/antrian/daftar/*/dokumen',
-            'layanan/antrian/daftar/*/submit',
-            'layanan/antrian/status/*/booking',
-            'layanan/antrian/status/*/resubmit',
-        ]);
-
         $middleware->web(append: [
             \App\Http\Middleware\BlockSuspiciousIps::class,
             \App\Http\Middleware\FixStoragePaths::class,

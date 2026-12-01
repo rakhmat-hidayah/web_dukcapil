@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Services\ActivityLogger;
+use App\Services\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -42,6 +43,7 @@ class AnnouncementController extends Controller
         ]);
 
         $data = $request->all();
+        $data['content'] = HtmlSanitizer::clean($request->input('content'));
         $data['user_id'] = auth()->id();
 
         if ($request->status === 'published' && !$request->published_at) {
@@ -64,7 +66,11 @@ class AnnouncementController extends Controller
             'expires_at' => 'nullable|date',
         ]);
 
-        $announcement->update($request->except('user_id'));
+        $data = $request->except('user_id');
+        if ($request->has('content')) {
+            $data['content'] = HtmlSanitizer::clean($request->input('content'));
+        }
+        $announcement->update($data);
 
         ActivityLogger::log("Memperbarui pengumuman: {$announcement->title}", $announcement, 'update_announcement');
 
