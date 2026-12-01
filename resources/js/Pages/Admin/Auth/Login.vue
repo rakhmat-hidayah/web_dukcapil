@@ -173,6 +173,11 @@
               </span>
               <span v-else>Masuk ke Portal Administrator</span>
             </button>
+
+            <!-- Anti-Phishing Domain Verification Notice -->
+            <div class="mt-3 px-3 py-2 rounded-xl bg-emerald-950/40 border border-emerald-800/40 text-[10.5px] text-emerald-300/90 text-center leading-relaxed">
+              🔒 Pastikan alamat browser Anda adalah <strong class="text-emerald-200 font-mono">https://dukcapil.dompukab.go.id</strong> sebelum masuk. Waspadai tautan phishing.
+            </div>
           </form>
         </div>
       </div>

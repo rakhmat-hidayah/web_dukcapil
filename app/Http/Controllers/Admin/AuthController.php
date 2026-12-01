@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\CaptchaService;
 use App\Services\ActivityLogger;
+use App\Services\IntrusionShieldService;
+use App\Services\NotificationService;
 use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,10 +32,12 @@ class AuthController extends Controller
     public const TWO_FACTOR_REMEMBER_MINUTES = 360;
 
     protected TwoFactorService $twoFactorService;
+    protected IntrusionShieldService $intrusionShield;
 
-    public function __construct(TwoFactorService $twoFactorService)
+    public function __construct(TwoFactorService $twoFactorService, IntrusionShieldService $intrusionShield)
     {
         $this->twoFactorService = $twoFactorService;
+        $this->intrusionShield  = $intrusionShield;
     }
 
     /**
@@ -77,6 +81,14 @@ class AuthController extends Controller
 
         // 1. Honeypot check (anti-bot)
         if ($request->filled('honeypot')) {
+            $this->intrusionShield->recordIllegalAttempt(
+                $request,
+                'honeypot_triggered',
+                'Bot / serangan otomatis terdeteksi melalui honeypot login admin',
+                null,
+                ['username' => $request->username]
+            );
+
             throw ValidationException::withMessages([
                 'username' => 'Terjadi kesalahan sistem.',
             ]);
@@ -87,10 +99,13 @@ class AuthController extends Controller
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
             $seconds = RateLimiter::availableIn($throttleKey);
 
-            ActivityLogger::log('Gagal login: Terlalu banyak percobaan dari IP', null, 'login_failed', [
-                'ip'       => $request->ip(),
-                'username' => $request->username,
-            ]);
+            $this->intrusionShield->recordIllegalAttempt(
+                $request,
+                'login_failed',
+                'Gagal login: Terlalu banyak percobaan dari IP',
+                null,
+                ['username' => $request->username]
+            );
 
             throw ValidationException::withMessages([
                 'username' => "Terlalu banyak percobaan login. Silakan coba lagi dalam {$seconds} detik.",
@@ -114,10 +129,16 @@ class AuthController extends Controller
                 if ($user->isLocked()) {
                     $minutes = (int) ceil($user->lockRemainingSeconds() / 60);
 
-                    ActivityLogger::log("Akun dikunci setelah 5 kali gagal login: {$user->username}", $user, 'account_locked', [
-                        'ip'          => $request->ip(),
-                        'locked_until' => $user->locked_until->toDateTimeString(),
-                    ]);
+                    $this->intrusionShield->recordIllegalAttempt(
+                        $request,
+                        'account_locked',
+                        "Akun dikunci setelah 5 kali gagal login: {$user->username}",
+                        $user,
+                        [
+                            'username'     => $user->username,
+                            'locked_until' => $user->locked_until->toDateTimeString(),
+                        ]
+                    );
 
                     throw ValidationException::withMessages([
                         'username' => "Akun dikunci sementara karena terlalu banyak percobaan gagal. Coba lagi dalam {$minutes} menit.",
@@ -127,10 +148,13 @@ class AuthController extends Controller
 
             RateLimiter::hit($throttleKey, 300);
 
-            ActivityLogger::log('Gagal login: username atau password salah', null, 'login_failed', [
-                'ip'       => $request->ip(),
-                'username' => $request->username,
-            ]);
+            $this->intrusionShield->recordIllegalAttempt(
+                $request,
+                'login_failed',
+                'Gagal login: username atau password salah',
+                $user,
+                ['username' => $request->username]
+            );
 
             throw ValidationException::withMessages([
                 'username' => 'Username atau kata sandi tidak valid.',
@@ -289,10 +313,13 @@ class AuthController extends Controller
             $seconds = RateLimiter::availableIn($throttleKey);
             $minutes = (int) ceil($seconds / 60);
 
-            ActivityLogger::log("Percobaan 2FA terkunci karena 5 kali salah OTP — {$user->username}", $user, '2fa_locked', [
-                'ip'       => $request->ip(),
-                'username' => $user->username,
-            ]);
+            $this->intrusionShield->recordIllegalAttempt(
+                $request,
+                '2fa_locked',
+                "Percobaan 2FA terkunci karena 5 kali salah OTP — {$user->username}",
+                $user,
+                ['username' => $user->username]
+            );
 
             throw ValidationException::withMessages([
                 'code' => "Terlalu banyak percobaan 2FA yang salah. Akses terkunci selama {$minutes} menit.",
@@ -309,10 +336,13 @@ class AuthController extends Controller
         if (!$isOtpValid && !$isRecoveryValid) {
             RateLimiter::hit($throttleKey, $lockoutMinutes * 60);
 
-            ActivityLogger::log("Gagal verifikasi 2FA TOTP / Kode Pemulihan — {$user->username}", $user, '2fa_failed', [
-                'ip'       => $request->ip(),
-                'username' => $user->username,
-            ]);
+            $this->intrusionShield->recordIllegalAttempt(
+                $request,
+                '2fa_failed',
+                "Gagal verifikasi 2FA TOTP / Kode Pemulihan — {$user->username}",
+                $user,
+                ['username' => $user->username]
+            );
 
             throw ValidationException::withMessages([
                 'code' => 'Kode OTP 6 digit atau Kode Pemulihan tidak cocok.',

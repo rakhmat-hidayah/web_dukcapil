@@ -844,6 +844,7 @@ const menuGroups = [
       { label: 'Monitor Trafik API', route: 'admin.api-dashboard.index', icon: Activity },
       { label: 'Pengaturan API & Ketentuan', route: 'admin.api-settings.index', icon: Sliders },
       { label: 'Keamanan & Perangkat (2FA)', route: 'admin.security.index', icon: ShieldCheck },
+      { label: 'Proteksi & Anti-Phishing', route: 'admin.security.threats.index', icon: ShieldAlert },
       { label: 'Log Audit Aktivitas', route: 'admin.audit-logs.index', icon: ShieldAlert },
     ]
   }

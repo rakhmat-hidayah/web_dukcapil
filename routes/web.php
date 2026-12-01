@@ -246,6 +246,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::post('/users/{user}/toggle-active', [\App\Http\Controllers\Admin\UserController::class, 'toggleActive'])->name('users.toggle-active');
             Route::post('/users/{user}/admin-reset-2fa', [\App\Http\Controllers\Admin\TwoFactorController::class, 'adminReset'])->name('users.admin-reset-2fa');
             Route::post('/security/trusted-device-settings', [\App\Http\Controllers\Admin\TwoFactorController::class, 'updateTrustedDeviceSettings'])->name('security.trusted-device-settings');
+            Route::get('/security/threats', [\App\Http\Controllers\Admin\SecurityThreatController::class, 'index'])->name('security.threats.index');
+            Route::post('/security/threats/settings', [\App\Http\Controllers\Admin\SecurityThreatController::class, 'updateSettings'])->name('security.threats.settings');
+            Route::post('/security/threats/block-ip', [\App\Http\Controllers\Admin\SecurityThreatController::class, 'blockIp'])->name('security.threats.block-ip');
+            Route::post('/security/threats/unblock-ip', [\App\Http\Controllers\Admin\SecurityThreatController::class, 'unblockIp'])->name('security.threats.unblock-ip');
             Route::put('/users/{user}/roles', [\App\Http\Controllers\Admin\UserController::class, 'syncRoles'])->name('users.sync-roles');
 
             // Role & Module Permission Management CMS

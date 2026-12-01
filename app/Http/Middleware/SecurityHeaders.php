@@ -21,6 +21,7 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-XSS-Protection', '1; mode=block');
+        $response->headers->set('X-Permitted-Cross-Domain-Policies', 'none');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=(self), payment=()');
 
@@ -55,6 +56,7 @@ class SecurityHeaders
             "object-src 'none';",
             "base-uri 'self';",
             "form-action 'self';",
+            "frame-ancestors 'self';",
         ];
 
         if ($request->isSecure() || (config('app.env') === 'production' && !str_ends_with($request->getHost(), '.test'))) {
