@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Models\WebsiteSetting;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -189,5 +190,40 @@ class TwoFactorService
                 'reason'          => $reason,
             ]
         );
+    }
+
+    /**
+     * Get the configured trusted-device (OTP-free) duration in minutes.
+     * Defaults to 360 minutes (6 hours). 0 disables trusted-device bypass.
+     */
+    public function getTrustedDeviceMinutes(): int
+    {
+        $settings = WebsiteSetting::getAllCached();
+        if (!array_key_exists('two_factor_remember_minutes', $settings)) {
+            return 360;
+        }
+
+        $minutes = (int) $settings['two_factor_remember_minutes'];
+        return max(0, min(129600, $minutes));
+    }
+
+    /**
+     * Format a duration in minutes into a human-readable Indonesian label.
+     */
+    public function formatTrustedDeviceDuration(int $minutes): string
+    {
+        if ($minutes <= 0) {
+            return 'Dinonaktifkan (Selalu Wajib OTP)';
+        }
+
+        if ($minutes % 1440 === 0) {
+            return ($minutes / 1440) . ' hari';
+        }
+
+        if ($minutes % 60 === 0) {
+            return ($minutes / 60) . ' jam';
+        }
+
+        return "{$minutes} menit";
     }
 }

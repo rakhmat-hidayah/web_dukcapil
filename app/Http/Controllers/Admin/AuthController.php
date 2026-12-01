@@ -45,8 +45,15 @@ class AuthController extends Controller
             return redirect(\App\Services\RoleRedirectService::getHomeUrl(Auth::user()));
         }
 
+        $rememberMinutes = $this->twoFactorService->getTrustedDeviceMinutes();
+        $rememberLabel   = $rememberMinutes > 0
+            ? $this->twoFactorService->formatTrustedDeviceDuration($rememberMinutes)
+            : '';
+
         return Inertia::render('Admin/Auth/Login', [
-            'captchaImage' => CaptchaService::generateImage(),
+            'captchaImage'        => CaptchaService::generateImage(),
+            'trustedDeviceMinutes' => $rememberMinutes,
+            'trustedDeviceLabel'   => $rememberLabel,
         ]);
     }
 
@@ -152,12 +159,14 @@ class AuthController extends Controller
         }
 
         $remember = $request->boolean('remember', true);
+        $rememberMinutes = $this->twoFactorService->getTrustedDeviceMinutes();
+        $rememberLabel   = $this->twoFactorService->formatTrustedDeviceDuration($rememberMinutes);
 
         // 7. TWO-FACTOR AUTHENTICATION CHECK
         // Challenge OTP only if user has already activated 2FA
         if ($user->hasTwoFactorEnabled() && config('two-factor.enabled', true)) {
-            // Check if user checked 'Ingat saya' and this browser is already trusted for 6 hours
-            if ($remember && $this->isTwoFactorRemembered($request, $user)) {
+            // Check if trusted device is enabled, user checked 'Ingat saya', and this browser is already trusted
+            if ($rememberMinutes > 0 && $remember && $this->isTwoFactorRemembered($request, $user)) {
                 Auth::login($user, true);
                 $request->session()->regenerate();
                 session(['admin_last_activity_time' => now()->timestamp]);
@@ -165,10 +174,10 @@ class AuthController extends Controller
 
                 $user->recordSuccessfulLogin($request->ip());
 
-                // Refresh/extend the 6-hour remember window
-                $this->queueTwoFactorRememberCookie($user);
+                // Refresh/extend the configured remember window
+                $this->queueTwoFactorRememberCookie($user, $rememberMinutes);
 
-                ActivityLogger::log("Berhasil login ke CMS (Verifikasi 2FA dilewati: Perangkat diingat selama 6 jam) — {$user->username}", $user, 'login', [
+                ActivityLogger::log("Berhasil login ke CMS (Verifikasi 2FA dilewati: Perangkat diingat selama {$rememberLabel}) — {$user->username}", $user, 'login', [
                     'ip'             => $request->ip(),
                     'username'       => $user->username,
                     'email'          => $user->email,
@@ -178,8 +187,8 @@ class AuthController extends Controller
                 return redirect()->intended(\App\Services\RoleRedirectService::getHomeUrl($user));
             }
 
-            // If user deliberately unchecked 'Ingat saya', revoke any previous remember token
-            if (!$remember) {
+            // If trusted-device is disabled or user unchecked 'Ingat saya', revoke any previous remember token
+            if ($rememberMinutes <= 0 || !$remember) {
                 $this->forgetTwoFactorRememberCookie();
             }
 
@@ -231,10 +240,17 @@ class AuthController extends Controller
             return redirect()->route('admin.login');
         }
 
+        $rememberMinutes = $this->twoFactorService->getTrustedDeviceMinutes();
+        $rememberLabel   = $rememberMinutes > 0
+            ? $this->twoFactorService->formatTrustedDeviceDuration($rememberMinutes)
+            : '';
+
         return Inertia::render('Admin/Auth/TwoFactorChallenge', [
-            'username' => $user->username,
-            'name'     => $user->name,
-            'remember' => (bool) session('pending_2fa_remember', true),
+            'username'             => $user->username,
+            'name'                 => $user->name,
+            'remember'             => $rememberMinutes > 0 && (bool) session('pending_2fa_remember', true),
+            'trustedDeviceMinutes' => $rememberMinutes,
+            'trustedDeviceLabel'   => $rememberLabel,
         ]);
     }
 
@@ -315,9 +331,12 @@ class AuthController extends Controller
         $request->session()->regenerate();
         session(['admin_last_activity_time' => now()->timestamp]);
 
-        // If remember is chosen, store 6-hour device trust cookie
-        if ($remember) {
-            $this->queueTwoFactorRememberCookie($user);
+        $rememberMinutes = $this->twoFactorService->getTrustedDeviceMinutes();
+        $rememberLabel   = $this->twoFactorService->formatTrustedDeviceDuration($rememberMinutes);
+
+        // If remember is chosen and trusted-device is enabled, store device trust cookie
+        if ($rememberMinutes > 0 && $remember) {
+            $this->queueTwoFactorRememberCookie($user, $rememberMinutes);
         } else {
             $this->forgetTwoFactorRememberCookie();
         }
@@ -327,11 +346,11 @@ class AuthController extends Controller
 
         $methodUsed = $isOtpValid ? 'TOTP Authenticator App' : 'Recovery Code';
 
-        ActivityLogger::log("Berhasil verifikasi 2FA ({$methodUsed}) & masuk ke CMS" . ($remember ? ' (Perangkat diingat 6 jam)' : '') . " — {$user->username}", $user, '2fa_success', [
+        ActivityLogger::log("Berhasil verifikasi 2FA ({$methodUsed}) & masuk ke CMS" . ($rememberMinutes > 0 && $remember ? " (Perangkat diingat {$rememberLabel})" : '') . " — {$user->username}", $user, '2fa_success', [
             'ip'             => $request->ip(),
             'username'       => $user->username,
             'method_used'    => $methodUsed,
-            '2fa_remembered' => $remember,
+            '2fa_remembered' => $rememberMinutes > 0 && $remember,
         ]);
 
         return redirect()->intended(\App\Services\RoleRedirectService::getHomeUrl($user));
@@ -376,20 +395,26 @@ class AuthController extends Controller
     }
 
     /**
-     * Queue a signed 6-hour 2FA remember cookie.
+     * Queue a signed 2FA remember cookie for the configured duration.
      */
-    protected function queueTwoFactorRememberCookie(User $user): void
+    protected function queueTwoFactorRememberCookie(User $user, ?int $minutes = null): void
     {
+        $ttlMinutes = $minutes ?? $this->twoFactorService->getTrustedDeviceMinutes();
+        if ($ttlMinutes <= 0) {
+            $this->forgetTwoFactorRememberCookie();
+            return;
+        }
+
         $payload = json_encode([
             'user_id'    => $user->id,
             'hash'       => hash_hmac('sha256', $user->id . '|' . $user->password, config('app.key')),
-            'expires_at' => now()->addMinutes(self::TWO_FACTOR_REMEMBER_MINUTES)->timestamp,
+            'expires_at' => now()->addMinutes($ttlMinutes)->timestamp,
         ]);
 
         Cookie::queue(
             self::TWO_FACTOR_REMEMBER_COOKIE,
             $payload,
-            self::TWO_FACTOR_REMEMBER_MINUTES,
+            $ttlMinutes,
             '/',
             null,
             config('session.secure', null),

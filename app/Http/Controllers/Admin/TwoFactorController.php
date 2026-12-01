@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\WebsiteSetting;
 use App\Services\ActivityLogger;
 use App\Services\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
@@ -32,14 +33,19 @@ class TwoFactorController extends Controller
         $recoveryCodes = $user->getRecoveryCodesDecrypted();
         $recoveryCodesRemaining = count($recoveryCodes);
 
+        $trustedMinutes = $this->twoFactorService->getTrustedDeviceMinutes();
+
         return Inertia::render('Admin/Security/Index', [
-            'twoFactorEnabled'       => $user->hasTwoFactorEnabled(),
-            'twoFactorConfirmedAt'   => $user->two_factor_confirmed_at?->format('d M Y H:i'),
-            'twoFactorLastUsedAt'    => $user->two_factor_last_used_at?->format('d M Y H:i') ?? '—',
-            'requiresTwoFactor'      => $user->requiresTwoFactorByRole(),
-            'recoveryCodesRemaining' => $recoveryCodesRemaining,
-            'userRole'               => $user->roles->first()?->name ?? 'Editor Konten',
-            'issuer'                 => config('two-factor.issuer', 'Disdukcapil Kabupaten Dompu'),
+            'twoFactorEnabled'               => $user->hasTwoFactorEnabled(),
+            'twoFactorConfirmedAt'           => $user->two_factor_confirmed_at?->format('d M Y H:i'),
+            'twoFactorLastUsedAt'            => $user->two_factor_last_used_at?->format('d M Y H:i') ?? '—',
+            'requiresTwoFactor'              => $user->requiresTwoFactorByRole(),
+            'recoveryCodesRemaining'         => $recoveryCodesRemaining,
+            'userRole'                       => $user->roles->first()?->name ?? 'Editor Konten',
+            'issuer'                         => config('two-factor.issuer', 'Disdukcapil Kabupaten Dompu'),
+            'trustedDeviceMinutes'           => $trustedMinutes,
+            'trustedDeviceLabel'             => $this->twoFactorService->formatTrustedDeviceDuration($trustedMinutes),
+            'canManageTrustedDeviceSettings' => $user->hasAnyRole(['Super Administrator', 'Administrator Utama']),
         ]);
     }
 
@@ -196,6 +202,47 @@ class TwoFactorController extends Controller
         return redirect()->back()->with(
             'success',
             "2FA untuk operator '@{$user->username}' berhasil di-reset oleh Super Admin."
+        );
+    }
+
+    /**
+     * Update trusted-device (OTP-free) duration setting (Super Admin only).
+     */
+    public function updateTrustedDeviceSettings(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'minutes' => 'required|integer|min:0|max:129600',
+        ], [
+            'minutes.required' => 'Durasi periode perangkat dipercaya wajib diisi.',
+            'minutes.integer'  => 'Durasi harus berupa angka bulat (dalam menit).',
+            'minutes.min'      => 'Durasi minimal adalah 0 menit (nonaktif).',
+            'minutes.max'      => 'Durasi maksimal adalah 90 hari (129.600 menit).',
+        ]);
+
+        $minutes = (int) $validated['minutes'];
+
+        WebsiteSetting::updateOrCreate(
+            ['key' => 'two_factor_remember_minutes'],
+            ['value' => (string) $minutes, 'group' => 'security']
+        );
+
+        $label = $this->twoFactorService->formatTrustedDeviceDuration($minutes);
+
+        ActivityLogger::log(
+            "Memperbarui periode perangkat dipercaya (bebas OTP) menjadi: {$label}",
+            null,
+            'update_security_settings',
+            [
+                'minutes' => $minutes,
+                'label'   => $label,
+            ]
+        );
+
+        return redirect()->back()->with(
+            'success',
+            $minutes > 0
+                ? "Periode perangkat dipercaya berhasil diperbarui menjadi {$label}."
+                : 'Fitur perangkat dipercaya dinonaktifkan. Seluruh login 2FA kini selalu memerlukan OTP.'
         );
     }
 }

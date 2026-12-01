@@ -86,11 +86,11 @@
               </span>
             </div>
 
-            <!-- Remember Device 6 Hours Option -->
-            <div class="pt-1">
+            <!-- Remember Device Option -->
+            <div v-if="trustedDeviceMinutes > 0" class="pt-1">
               <label class="flex items-center gap-2.5 cursor-pointer text-zinc-300 hover:text-white transition select-none font-medium bg-zinc-950/70 p-3 rounded-2xl border border-zinc-800 text-xs">
                 <input type="checkbox" v-model="form.remember" class="accent-blue-500 rounded border-zinc-700 w-4 h-4 shrink-0 cursor-pointer" />
-                <span class="leading-tight">Ingat perangkat ini (bebas OTP selama 6 jam)</span>
+                <span class="leading-tight">Ingat perangkat ini (bebas OTP selama {{ trustedDeviceLabel }})</span>
               </label>
             </div>
 
@@ -155,6 +155,14 @@ const props = defineProps({
   remember: {
     type: Boolean,
     default: true,
+  },
+  trustedDeviceMinutes: {
+    type: Number,
+    default: 360,
+  },
+  trustedDeviceLabel: {
+    type: String,
+    default: '6 jam',
   },
 });
 

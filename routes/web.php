@@ -245,6 +245,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::delete('/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'destroy'])->name('users.destroy');
             Route::post('/users/{user}/toggle-active', [\App\Http\Controllers\Admin\UserController::class, 'toggleActive'])->name('users.toggle-active');
             Route::post('/users/{user}/admin-reset-2fa', [\App\Http\Controllers\Admin\TwoFactorController::class, 'adminReset'])->name('users.admin-reset-2fa');
+            Route::post('/security/trusted-device-settings', [\App\Http\Controllers\Admin\TwoFactorController::class, 'updateTrustedDeviceSettings'])->name('security.trusted-device-settings');
             Route::put('/users/{user}/roles', [\App\Http\Controllers\Admin\UserController::class, 'syncRoles'])->name('users.sync-roles');
 
             // Role & Module Permission Management CMS

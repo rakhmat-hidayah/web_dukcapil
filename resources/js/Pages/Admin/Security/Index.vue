@@ -142,6 +142,106 @@
         </div>
       </div>
 
+      <!-- Trusted Device Period Settings Card -->
+      <div class="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl shadow-sm overflow-hidden p-6 sm:p-8 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-zinc-800/80">
+          <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/50 flex items-center justify-center shrink-0">
+              <Clock class="w-5 h-5" />
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-base font-bold text-gray-900 dark:text-zinc-100">Periode Perangkat Dipercaya (Bebas OTP)</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50">
+                  Aktif: {{ trustedDeviceLabel }}
+                </span>
+              </div>
+              <p class="text-xs text-gray-500 dark:text-zinc-400 mt-1">
+                Atur berapa lama browser/perangkat yang sudah terverifikasi 2FA dipercaya sehingga admin tidak perlu memasukkan kode OTP berulang kali dalam kurun waktu tersebut.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <form v-if="canManageTrustedDeviceSettings" @submit.prevent="saveTrustedDeviceSettings" class="space-y-4">
+          <!-- Quick Presets -->
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-400 mb-2">
+              Pilihan Cepat Periode
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="preset in trustedPresets"
+                :key="preset.minutes"
+                type="button"
+                @click="applyPreset(preset.minutes)"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border"
+                :class="computedMinutes === preset.minutes
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                  : 'bg-gray-50 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-700'"
+              >
+                {{ preset.label }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Custom Duration Input -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-gray-50/80 dark:bg-zinc-800/40 p-4 rounded-2xl border border-gray-100 dark:border-zinc-800">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 dark:text-zinc-300 mb-1">
+                Durasi Kustom
+              </label>
+              <input
+                type="number"
+                min="0"
+                :max="customUnit === 'days' ? 90 : (customUnit === 'hours' ? 2160 : 129600)"
+                v-model.number="customValue"
+                class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs font-bold text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 dark:text-zinc-300 mb-1">
+                Satuan Waktu
+              </label>
+              <select
+                v-model="customUnit"
+                class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs font-bold text-gray-900 dark:text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              >
+                <option value="minutes">Menit</option>
+                <option value="hours">Jam</option>
+                <option value="days">Hari</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col justify-end">
+              <button
+                type="submit"
+                :disabled="trustedForm.processing"
+                class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-100 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
+              >
+                {{ trustedForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-zinc-400">
+            <span>
+              Pratinjau label login: <strong class="text-gray-800 dark:text-zinc-200">{{ previewTrustedLabel }}</strong>
+            </span>
+            <span>Maksimal 90 hari (129.600 menit). Isi 0 untuk menonaktifkan.</span>
+          </div>
+
+          <span v-if="trustedForm.errors.minutes" class="text-xs font-semibold text-rose-500 block">
+            {{ trustedForm.errors.minutes }}
+          </span>
+        </form>
+
+        <div v-else class="p-3.5 bg-gray-50 dark:bg-zinc-800/40 rounded-2xl border border-gray-100 dark:border-zinc-800 text-xs text-gray-600 dark:text-zinc-300">
+          Kebijakan periode perangkat dipercaya saat ini: <strong>{{ trustedDeviceLabel }}</strong>. Pengaturan ini hanya dapat diubah oleh Super Administrator.
+        </div>
+      </div>
+
       <!-- 2FA SETUP MODAL (Wizard) -->
       <transition name="fade">
         <div v-if="setupModalOpen" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -390,19 +490,28 @@ import axios from 'axios';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import {
   ShieldCheck, ShieldOff, ShieldAlert, KeyRound, Smartphone,
-  CheckCircle2, AlertTriangle, Download, Printer, Copy
+  CheckCircle2, AlertTriangle, Download, Printer, Copy, Clock
 } from '@lucide/vue';
 
 const page = usePage();
 
 const props = defineProps({
-  twoFactorEnabled:       Boolean,
-  twoFactorConfirmedAt:   String,
-  twoFactorLastUsedAt:    String,
-  requiresTwoFactor:      Boolean,
-  recoveryCodesRemaining: Number,
-  userRole:               String,
-  issuer:                 String,
+  twoFactorEnabled:               Boolean,
+  twoFactorConfirmedAt:           String,
+  twoFactorLastUsedAt:            String,
+  requiresTwoFactor:              Boolean,
+  recoveryCodesRemaining:         Number,
+  userRole:                       String,
+  issuer:                         String,
+  trustedDeviceMinutes: {
+    type: Number,
+    default: 360,
+  },
+  trustedDeviceLabel: {
+    type: String,
+    default: '6 jam',
+  },
+  canManageTrustedDeviceSettings: Boolean,
 });
 
 const setupModalOpen     = ref(false);
@@ -423,6 +532,60 @@ const authenticatorApps = [
   { name: '2FAS', platform: 'Open Source (Android/iOS)' },
   { name: 'Aegis Authenticator', platform: 'Android (Open Source)' },
 ];
+
+const trustedPresets = [
+  { label: 'Selalu Wajib OTP', minutes: 0 },
+  { label: '6 Jam', minutes: 360 },
+  { label: '12 Jam', minutes: 720 },
+  { label: '1 Hari', minutes: 1440 },
+  { label: '3 Hari', minutes: 4320 },
+  { label: '7 Hari', minutes: 10080 },
+  { label: '14 Hari', minutes: 20160 },
+  { label: '30 Hari', minutes: 43200 },
+];
+
+const initUnitAndValue = (mins) => {
+  const m = Number(mins ?? 360);
+  if (m > 0 && m % 1440 === 0) return { unit: 'days', value: m / 1440 };
+  if (m > 0 && m % 60 === 0) return { unit: 'hours', value: m / 60 };
+  return { unit: 'minutes', value: m };
+};
+
+const initialCustom = initUnitAndValue(props.trustedDeviceMinutes);
+const customUnit = ref(initialCustom.unit);
+const customValue = ref(initialCustom.value);
+
+const computedMinutes = computed(() => {
+  const val = Math.max(0, Number(customValue.value || 0));
+  if (customUnit.value === 'days') return Math.min(129600, Math.round(val * 1440));
+  if (customUnit.value === 'hours') return Math.min(129600, Math.round(val * 60));
+  return Math.min(129600, Math.round(val));
+});
+
+const previewTrustedLabel = computed(() => {
+  const m = computedMinutes.value;
+  if (m <= 0) return 'Dinonaktifkan (Selalu Wajib OTP)';
+  if (m % 1440 === 0) return `Bebas OTP selama ${m / 1440} hari`;
+  if (m % 60 === 0) return `Bebas OTP selama ${m / 60} jam`;
+  return `Bebas OTP selama ${m} menit`;
+});
+
+const applyPreset = (minutes) => {
+  const parsed = initUnitAndValue(minutes);
+  customUnit.value = parsed.unit;
+  customValue.value = parsed.value;
+};
+
+const trustedForm = useForm({
+  minutes: props.trustedDeviceMinutes ?? 360,
+});
+
+const saveTrustedDeviceSettings = () => {
+  trustedForm.minutes = computedMinutes.value;
+  trustedForm.post(route('admin.security.trusted-device-settings'), {
+    preserveScroll: true,
+  });
+};
 
 const confirmForm = useForm({
   secret: '',

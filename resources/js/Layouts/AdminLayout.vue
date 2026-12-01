@@ -843,6 +843,7 @@ const menuGroups = [
       { label: 'Kunci API & Hak Akses', route: 'admin.api-keys.index', icon: BarChart3 },
       { label: 'Monitor Trafik API', route: 'admin.api-dashboard.index', icon: Activity },
       { label: 'Pengaturan API & Ketentuan', route: 'admin.api-settings.index', icon: Sliders },
+      { label: 'Keamanan & Perangkat (2FA)', route: 'admin.security.index', icon: ShieldCheck },
       { label: 'Log Audit Aktivitas', route: 'admin.audit-logs.index', icon: ShieldAlert },
     ]
   }
