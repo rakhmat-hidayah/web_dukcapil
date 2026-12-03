@@ -185,6 +185,7 @@ Route::get('/pengaduan/status/{ticket}', [\App\Http\Controllers\Public\Complaint
 // CAPTCHA Routes
 Route::get('/captcha/math', [CaptchaController::class, 'math'])->name('captcha.math');
 Route::get('/captcha/image', [CaptchaController::class, 'image'])->name('captcha.image');
+Route::get('/captcha/slider', [CaptchaController::class, 'slider'])->middleware('throttle:30,1')->name('captcha.slider');
 
 // API Documentation routes (Protected: Authenticated Admin / Operators Only)
 Route::middleware('auth')->group(function () {

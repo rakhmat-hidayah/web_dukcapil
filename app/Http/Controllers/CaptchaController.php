@@ -24,4 +24,12 @@ class CaptchaController extends Controller
             'image' => CaptchaService::generateImage()
         ]);
     }
+
+    /**
+     * Get a new Slider Puzzle CAPTCHA challenge.
+     */
+    public function slider(): JsonResponse
+    {
+        return response()->json(CaptchaService::generateSliderPuzzle());
+    }
 }

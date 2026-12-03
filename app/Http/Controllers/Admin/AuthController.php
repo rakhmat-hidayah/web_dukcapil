@@ -55,7 +55,7 @@ class AuthController extends Controller
             : '';
 
         return Inertia::render('Admin/Auth/Login', [
-            'captchaImage'        => CaptchaService::generateImage(),
+            'sliderPuzzle'         => CaptchaService::generateSliderPuzzle(),
             'trustedDeviceMinutes' => $rememberMinutes,
             'trustedDeviceLabel'   => $rememberLabel,
         ]);
@@ -67,16 +67,18 @@ class AuthController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $request->validate([
-            'username' => ['required', 'string', 'regex:/^[a-z0-9_]{4,30}$/'],
-            'password' => 'required|string',
-            'captcha'  => 'required|string',
-            'honeypot' => 'nullable|string',
-            'remember' => 'nullable|boolean',
+            'username'         => ['required', 'string', 'regex:/^[a-z0-9_]{4,30}$/'],
+            'password'         => 'required|string',
+            'captcha_x'        => 'required|integer|min:0|max:320',
+            'captcha_duration' => 'required|integer|min:0',
+            'captcha_trail'    => 'required|integer|min:0',
+            'honeypot'         => 'nullable|string',
+            'remember'         => 'nullable|boolean',
         ], [
-            'username.required' => 'Username wajib diisi.',
-            'username.regex'    => 'Format username tidak valid.',
-            'password.required' => 'Kata sandi wajib diisi.',
-            'captcha.required'  => 'Kode verifikasi wajib diisi.',
+            'username.required'  => 'Username wajib diisi.',
+            'username.regex'     => 'Format username tidak valid.',
+            'password.required'  => 'Kata sandi wajib diisi.',
+            'captcha_x.required' => 'Silakan geser puzzle verifikasi keamanan terlebih dahulu.',
         ]);
 
         // 1. Honeypot check (anti-bot)
@@ -112,10 +114,15 @@ class AuthController extends Controller
             ]);
         }
 
-        // 3. CAPTCHA Validation
-        if (!CaptchaService::validateImage($request->captcha)) {
+        // 3. Slider Puzzle CAPTCHA Validation (tolerance ±5px + human movement check)
+        if (!CaptchaService::validateSliderPuzzle(
+            (int) $request->input('captcha_x'),
+            (int) $request->input('captcha_duration'),
+            (int) $request->input('captcha_trail'),
+            5
+        )) {
             throw ValidationException::withMessages([
-                'captcha' => 'Kode CAPTCHA tidak cocok. Silakan coba lagi.',
+                'captcha' => 'Posisi slider puzzle belum tepat atau kedaluwarsa. Silakan geser ulang potongan puzzle.',
             ]);
         }
 

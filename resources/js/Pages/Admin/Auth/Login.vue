@@ -115,37 +115,18 @@
               </span>
             </div>
 
-            <!-- Security Captcha Verification Field -->
+            <!-- Security Slider Puzzle Captcha Verification -->
             <div>
               <label class="block text-[11px] font-extrabold uppercase tracking-wider text-zinc-300 mb-1.5">Verifikasi Keamanan</label>
-              <div class="grid grid-cols-2 gap-3 items-center">
-                <!-- Crisp High-Contrast White CAPTCHA Frame -->
-                <div class="bg-white border border-zinc-300 rounded-2xl p-1 flex items-center justify-between gap-1 shadow-inner group">
-                  <img :src="currentCaptcha" class="h-11 flex-1 object-contain rounded-xl bg-white select-none min-w-0" alt="Kode CAPTCHA Verifikasi" />
-                  <button
-                    type="button"
-                    @click="refreshCaptcha"
-                    class="p-2.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl shadow-md transition-transform hover:scale-105 active:scale-95 shrink-0 flex items-center justify-center"
-                    title="Perbarui Kode CAPTCHA"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89M9 11l3-3 3 3" />
-                    </svg>
-                  </button>
-                </div>
-
-                <!-- Input CAPTCHA Code -->
-                <input
-                  type="text"
-                  v-model="form.captcha"
-                  required
-                  placeholder="Kode CAPTCHA"
-                  autocomplete="off"
-                  class="w-full px-4 py-3 bg-zinc-950/90 border border-zinc-700/80 rounded-2xl text-white placeholder-zinc-500 uppercase tracking-widest text-center font-mono font-bold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition shadow-inner"
-                />
-              </div>
-              <span v-if="form.errors.captcha" class="text-xs font-semibold text-rose-400 mt-1.5 block">
-                {{ form.errors.captcha }}
+              <SliderPuzzleCaptcha
+                :puzzle="currentPuzzle"
+                :loading="loadingPuzzle"
+                :error="form.errors.captcha || form.errors.captcha_x"
+                @update:modelValue="onPuzzleUpdate"
+                @refresh="refreshCaptcha"
+              />
+              <span v-if="form.errors.captcha || form.errors.captcha_x" class="text-xs font-semibold text-rose-400 mt-1.5 block text-center">
+                {{ form.errors.captcha || form.errors.captcha_x }}
               </span>
             </div>
 
@@ -195,9 +176,13 @@ import { ref, onMounted } from 'vue';
 import { useForm, Head } from '@inertiajs/vue3';
 import axios from 'axios';
 import { Eye, EyeOff, Clock } from '@lucide/vue';
+import SliderPuzzleCaptcha from '@/Components/SliderPuzzleCaptcha.vue';
 
 const props = defineProps({
-  captchaImage: String,
+  sliderPuzzle: {
+    type: Object,
+    required: true,
+  },
   trustedDeviceMinutes: {
     type: Number,
     default: 360,
@@ -224,26 +209,40 @@ onMounted(() => {
   }
 });
 
-const currentCaptcha = ref(props.captchaImage);
+const currentPuzzle = ref(props.sliderPuzzle);
+const loadingPuzzle = ref(false);
 const showPassword = ref(false);
 
 const form = useForm({
-  username: '',
-  password: '',
-  captcha:  '',
-  honeypot: '',
-  remember: true,
+  username:         '',
+  password:         '',
+  captcha_x:        null,
+  captcha_duration: 0,
+  captcha_trail:    0,
+  honeypot:         '',
+  remember:         true,
 });
 
+const onPuzzleUpdate = ({ x, duration, trail }) => {
+  form.captcha_x        = x;
+  form.captcha_duration = duration;
+  form.captcha_trail    = trail;
+};
+
 const refreshCaptcha = async () => {
+  loadingPuzzle.value = true;
   try {
-    const res = await axios.get(route('captcha.image'));
-    if (res.data && res.data.image) {
-      currentCaptcha.value = res.data.image;
-      form.captcha = '';
+    const res = await axios.get(route('captcha.slider'));
+    if (res.data && res.data.bgImage) {
+      currentPuzzle.value   = res.data;
+      form.captcha_x        = null;
+      form.captcha_duration = 0;
+      form.captcha_trail    = 0;
     }
   } catch (err) {
-    console.error('Failed to refresh CAPTCHA', err);
+    console.error('Failed to refresh Slider Puzzle CAPTCHA', err);
+  } finally {
+    loadingPuzzle.value = false;
   }
 };
 
@@ -253,9 +252,8 @@ const submit = () => {
   } catch (e) {}
 
   form.post('/admin/login', {
-    onFinish: () => {
+    onError: () => {
       form.password = '';
-      form.captcha  = '';
       refreshCaptcha();
     },
   });

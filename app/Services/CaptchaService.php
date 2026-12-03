@@ -147,4 +147,207 @@ class CaptchaService
 
         return strtolower(trim($input)) === (string) $code;
     }
+
+    /**
+     * Generate a secure Slider Puzzle CAPTCHA using PHP GD.
+     * Cuts a jigsaw piece at a random (X, Y) coordinate, stores X in session,
+     * and returns the cutout background + puzzle piece as base64 PNGs.
+     */
+    public static function generateSliderPuzzle(int $width = 320, int $height = 150): array
+    {
+        $pieceBase = 40;
+        $tabRadius = 7;
+        $boxSize   = $pieceBase + ($tabRadius * 2); // 54x54 bounding box
+
+        // Safe random target coordinates (away from left start & right edge)
+        $targetX = random_int(95, $width - $boxSize - 18);
+        $targetY = random_int(22, $height - $boxSize - 14);
+
+        Session::put('captcha_slider_puzzle', [
+            'x'          => $targetX,
+            'y'          => $targetY,
+            'created_at' => now()->timestamp,
+        ]);
+
+        // 1. Create rich procedural background canvas
+        $bg = imagecreatetruecolor($width, $height);
+        imagesavealpha($bg, true);
+
+        $palettes = [
+            [[15, 23, 42], [30, 64, 175], [14, 165, 233], [56, 189, 248]],   // Deep Blue -> Sky
+            [[6, 78, 59], [5, 150, 105], [20, 184, 166], [94, 234, 212]],    // Emerald -> Teal
+            [[49, 46, 129], [109, 40, 217], [217, 70, 239], [244, 114, 182]], // Indigo -> Fuchsia
+            [[30, 41, 59], [180, 83, 9], [245, 158, 11], [253, 224, 71]],    // Slate -> Amber Gold
+        ];
+        $pal = $palettes[array_rand($palettes)];
+
+        // Vertical + subtle horizontal gradient
+        for ($y = 0; $y < $height; $y++) {
+            $t = $y / ($height - 1);
+            $r = (int) ($pal[0][0] * (1 - $t) + $pal[1][0] * $t);
+            $g = (int) ($pal[0][1] * (1 - $t) + $pal[1][1] * $t);
+            $b = (int) ($pal[0][2] * (1 - $t) + $pal[1][2] * $t);
+            $col = imagecolorallocate($bg, $r, $g, $b);
+            imageline($bg, 0, $y, $width - 1, $y, $col);
+        }
+
+        // Layered decorative waves / hills for strong visual alignment cues
+        imagealphablending($bg, true);
+        $wave1 = imagecolorallocatealpha($bg, $pal[2][0], $pal[2][1], $pal[2][2], 55);
+        $wave2 = imagecolorallocatealpha($bg, $pal[3][0], $pal[3][1], $pal[3][2], 70);
+        $phase1 = random_int(0, 100) / 20.0;
+        $phase2 = random_int(0, 100) / 20.0;
+
+        for ($x = 0; $x < $width; $x++) {
+            $h1 = (int) ($height * 0.58 + sin($x / 32.0 + $phase1) * 18);
+            imageline($bg, $x, $h1, $x, $height - 1, $wave1);
+
+            $h2 = (int) ($height * 0.74 + cos($x / 24.0 + $phase2) * 14);
+            imageline($bg, $x, $h2, $x, $height - 1, $wave2);
+        }
+
+        // Random geometric circles & lines so every pixel region is distinct
+        for ($i = 0; $i < 8; $i++) {
+            $c = imagecolorallocatealpha(
+                $bg,
+                random_int(140, 255),
+                random_int(140, 255),
+                random_int(140, 255),
+                random_int(85, 110)
+            );
+            $cx = random_int(15, $width - 15);
+            $cy = random_int(15, $height - 15);
+            $d  = random_int(18, 46);
+            imagefilledellipse($bg, $cx, $cy, $d, $d, $c);
+        }
+
+        $gridCol = imagecolorallocatealpha($bg, 255, 255, 255, 112);
+        for ($gx = 20; $gx < $width; $gx += 28) {
+            imageline($bg, $gx, 0, $gx, $height, $gridCol);
+        }
+        for ($gy = 20; $gy < $height; $gy += 28) {
+            imageline($bg, 0, $gy, $width, $gy, $gridCol);
+        }
+
+        // 2. Build jigsaw piece (54x54 transparent canvas) & cutout hole on bg
+        $piece = imagecreatetruecolor($boxSize, $boxSize);
+        imagealphablending($piece, false);
+        imagesavealpha($piece, true);
+        $transparent = imagecolorallocatealpha($piece, 0, 0, 0, 127);
+        imagefilledrectangle($piece, 0, 0, $boxSize - 1, $boxSize - 1, $transparent);
+
+        $isInsidePiece = function (int $px, int $py) use ($pieceBase, $tabRadius): bool {
+            // Core square offset by $tabRadius on top & left
+            $sqLeft   = $tabRadius;
+            $sqTop    = $tabRadius;
+            $sqRight  = $tabRadius + $pieceBase - 1;
+            $sqBottom = $tabRadius + $pieceBase - 1;
+
+            if ($px >= $sqLeft && $px <= $sqRight && $py >= $sqTop && $py <= $sqBottom) {
+                return true;
+            }
+
+            // Top tab
+            $topCx = $sqLeft + ($pieceBase / 2);
+            $topCy = $sqTop;
+            if ((($px - $topCx) ** 2 + ($py - $topCy) ** 2) <= ($tabRadius ** 2)) {
+                return true;
+            }
+
+            // Right tab
+            $rightCx = $sqRight;
+            $rightCy = $sqTop + ($pieceBase / 2);
+            if ((($px - $rightCx) ** 2 + ($py - $rightCy) ** 2) <= ($tabRadius ** 2)) {
+                return true;
+            }
+
+            return false;
+        };
+
+        $holeFill   = imagecolorallocatealpha($bg, 10, 15, 28, 35);
+        $borderGlow = imagecolorallocatealpha($bg, 255, 255, 255, 25);
+        $pieceEdge  = imagecolorallocatealpha($piece, 255, 255, 255, 10);
+
+        for ($py = 0; $py < $boxSize; $py++) {
+            for ($px = 0; $px < $boxSize; $px++) {
+                if (!$isInsidePiece($px, $py)) {
+                    continue;
+                }
+
+                $srcX = $targetX + $px;
+                $srcY = $targetY + $py;
+                if ($srcX < 0 || $srcX >= $width || $srcY < 0 || $srcY >= $height) {
+                    continue;
+                }
+
+                $isEdge = !$isInsidePiece($px - 1, $py)
+                    || !$isInsidePiece($px + 1, $py)
+                    || !$isInsidePiece($px, $py - 1)
+                    || !$isInsidePiece($px, $py + 1);
+
+                // Copy original pixel to puzzle piece
+                $rgb = imagecolorat($bg, $srcX, $srcY);
+                if ($isEdge) {
+                    imagesetpixel($piece, $px, $py, $pieceEdge);
+                    imagesetpixel($bg, $srcX, $srcY, $borderGlow);
+                } else {
+                    imagesetpixel($piece, $px, $py, $rgb);
+                    imagesetpixel($bg, $srcX, $srcY, $holeFill);
+                }
+            }
+        }
+
+        // Encode both images as base64 PNG
+        ob_start();
+        imagepng($bg);
+        $bgData = ob_get_clean();
+        imagedestroy($bg);
+
+        ob_start();
+        imagepng($piece);
+        $pieceData = ob_get_clean();
+        imagedestroy($piece);
+
+        return [
+            'bgImage'      => 'data:image/png;base64,' . base64_encode($bgData),
+            'pieceImage'   => 'data:image/png;base64,' . base64_encode($pieceData),
+            'y'            => $targetY,
+            'width'        => $width,
+            'height'       => $height,
+            'pieceBoxSize' => $boxSize,
+        ];
+    }
+
+    /**
+     * Validate Slider Puzzle CAPTCHA coordinates and human interaction telemetry.
+     * Immediately deletes the session puzzle state to prevent replay attacks.
+     */
+    public static function validateSliderPuzzle(
+        ?int $submittedX,
+        ?int $durationMs,
+        ?int $trailCount,
+        int $tolerance = 5
+    ): bool {
+        $stored = Session::pull('captcha_slider_puzzle');
+
+        if (!is_array($stored) || !isset($stored['x'], $stored['created_at'])) {
+            return false;
+        }
+
+        // Reject expired puzzle (> 10 minutes)
+        if ((now()->timestamp - (int) $stored['created_at']) > 600) {
+            return false;
+        }
+
+        // Reject missing or bot-like instant/zero-trail submissions
+        if ($submittedX === null || $durationMs === null || $trailCount === null) {
+            return false;
+        }
+
+        if ($durationMs < 100 || $durationMs > 300000 || $trailCount < 3) {
+            return false;
+        }
+
+        return abs($submittedX - (int) $stored['x']) <= $tolerance;
+    }
 }
