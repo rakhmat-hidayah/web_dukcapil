@@ -295,7 +295,14 @@
               <div
                 v-else-if="frameMode === 'selfie'"
                 ref="guideFrameRef"
-                class="relative w-52 h-68 sm:w-60 sm:h-76 border-2 sm:border-[3px] border-dashed border-white rounded-[50%] shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] flex flex-col items-center justify-center transition-all duration-300"
+                :class="[
+                  'relative w-52 h-68 sm:w-60 sm:h-76 border-2 sm:border-[3px] border-dashed rounded-[50%] shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] flex flex-col items-center justify-center transition-all duration-300',
+                  faceDetectorReady && faceStatus.valid
+                    ? 'border-emerald-400'
+                    : faceDetectorReady && !faceStatus.valid
+                      ? 'border-rose-400'
+                      : 'border-white'
+                ]"
               >
                 <!-- Eye-level line -->
                 <div class="w-2/3 border-b border-white/40 mb-6 relative">
@@ -341,11 +348,30 @@
 
             <!-- Bottom Auto-Crop Indicator Pill (Hidden in Selfie mode) -->
             <div
-              v-if="!isSelfie"
+              v-if="!isSelfieModeActive"
               class="z-10 bg-slate-950/85 backdrop-blur-md px-3.5 py-1 rounded-full text-[10px] sm:text-[11px] text-emerald-300 border border-emerald-500/30 text-center max-w-[94%] shadow flex items-center justify-center gap-1.5"
             >
               <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
               <span>Foto otomatis dipotong pas di dalam bingkai hijau agar hasil dokumen tajam & dekat</span>
+            </div>
+
+            <!-- Live Face Guidance Pill (Selfie mode) -->
+            <div
+              v-else
+              :class="[
+                'z-20 backdrop-blur-md px-3.5 py-1.5 rounded-full text-[10.5px] sm:text-xs font-bold text-center max-w-[94%] shadow-lg flex items-center justify-center gap-1.5 border mb-14 sm:mb-0 transition-colors duration-200',
+                !faceDetectorReady && !faceDetectorError
+                  ? 'bg-slate-950/85 text-slate-200 border-white/20'
+                  : faceDetectorReady && faceStatus.valid
+                    ? 'bg-emerald-950/90 text-emerald-300 border-emerald-400/50'
+                    : faceDetectorReady && !faceStatus.valid
+                      ? 'bg-rose-950/95 text-rose-200 border-rose-400/60'
+                      : 'bg-slate-950/85 text-amber-200 border-amber-400/40'
+              ]"
+            >
+              <span v-if="!faceDetectorReady && !faceDetectorError">Memuat pendeteksi wajah otomatis...</span>
+              <span v-else-if="faceDetectorReady">{{ faceStatus.valid ? '✓ ' : '⚠️ ' }}{{ faceStatus.message }}</span>
+              <span v-else>Posisikan seluruh wajah (dahi hingga dagu) tampak penuh di dalam oval.</span>
             </div>
           </div>
 
@@ -357,10 +383,16 @@
             <button
               type="button"
               @click="takeSnapshot"
-              class="w-13 h-13 rounded-full border-4 border-white bg-blue-600 active:scale-95 shadow-2xl flex items-center justify-center cursor-pointer transition hover:bg-blue-500"
-              title="Ambil Foto Sekarang"
+              :disabled="isShutterBlocked"
+              :class="[
+                'w-13 h-13 rounded-full border-4 border-white shadow-2xl flex items-center justify-center transition',
+                isShutterBlocked
+                  ? 'bg-slate-600/80 opacity-60 cursor-not-allowed'
+                  : 'bg-blue-600 active:scale-95 cursor-pointer hover:bg-blue-500'
+              ]"
+              :title="isShutterBlocked ? faceStatus.message : 'Ambil Foto Sekarang'"
             >
-              <div class="w-4 h-4 rounded-full bg-white animate-pulse"></div>
+              <div class="w-4 h-4 rounded-full bg-white" :class="{ 'animate-pulse': !isShutterBlocked }"></div>
             </button>
           </div>
 
@@ -371,6 +403,32 @@
             alt="Preview Dokumen"
             class="w-full h-full object-contain bg-slate-950 z-20"
           />
+
+          <!-- Captured Selfie Validation Overlay Banner -->
+          <div
+            v-if="capturedBlob && isSelfieModeActive"
+            class="absolute bottom-3 inset-x-3 z-30 flex justify-center pointer-events-none"
+          >
+            <div
+              v-if="isValidatingCaptured"
+              class="bg-slate-950/90 backdrop-blur-md text-slate-200 border border-white/20 px-4 py-2 rounded-2xl text-xs font-bold shadow-xl flex items-center gap-2"
+            >
+              <div class="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
+              <span>Memeriksa kelengkapan wajah penuh...</span>
+            </div>
+            <div
+              v-else-if="capturedValidation && !capturedValidation.valid"
+              class="bg-rose-950/95 backdrop-blur-md text-rose-100 border border-rose-400/70 px-4 py-2.5 rounded-2xl text-[11px] sm:text-xs font-bold shadow-2xl max-w-md text-center leading-relaxed"
+            >
+              ❌ Foto Ditolak: {{ capturedValidation.message }} Silakan klik <strong>Ambil Ulang</strong>.
+            </div>
+            <div
+              v-else-if="capturedValidation && capturedValidation.valid"
+              class="bg-emerald-950/90 backdrop-blur-md text-emerald-200 border border-emerald-400/60 px-4 py-2 rounded-2xl text-[11px] sm:text-xs font-bold shadow-xl text-center"
+            >
+              ✓ Wajah penuh terverifikasi! Silakan lanjutkan.
+            </div>
+          </div>
 
           <!-- 3. CAMERA STREAM RESTRICTED / PERMISSION NOTICE -->
           <div
@@ -475,11 +533,18 @@
             v-if="isCameraActive && !capturedBlob"
             type="button"
             @click="takeSnapshot"
-            class="w-full sm:w-auto px-5 py-3 sm:px-6 sm:py-3 rounded-xl bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2 cursor-pointer"
+            :disabled="isShutterBlocked"
+            :class="[
+              'w-full sm:w-auto px-5 py-3 sm:px-6 sm:py-3 rounded-xl text-white text-xs sm:text-sm font-bold transition shadow-lg flex items-center justify-center gap-2',
+              isShutterBlocked
+                ? 'bg-slate-500/70 shadow-none cursor-not-allowed opacity-70'
+                : 'bg-blue-600 hover:bg-blue-500 active:scale-[0.98] shadow-blue-600/30 cursor-pointer'
+            ]"
+            :title="isShutterBlocked ? faceStatus.message : 'Ambil Foto Sekarang'"
           >
-            <div class="w-3.5 h-3.5 rounded-full bg-white animate-pulse"></div>
+            <div class="w-3.5 h-3.5 rounded-full bg-white" :class="{ 'animate-pulse': !isShutterBlocked }"></div>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-            <span>Ambil Foto Sekarang</span>
+            <span>{{ isShutterBlocked ? 'Posisikan Seluruh Wajah' : 'Ambil Foto Sekarang' }}</span>
           </button>
 
           <!-- Confirm & Use Photo Button -->
@@ -487,7 +552,13 @@
             v-if="capturedBlob"
             type="button"
             @click="confirmPhoto"
-            class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-1.5 cursor-pointer"
+            :disabled="isConfirmBlocked"
+            :class="[
+              'w-full sm:w-auto px-6 py-3 rounded-xl text-white text-xs sm:text-sm font-bold transition shadow-lg flex items-center justify-center gap-1.5',
+              isConfirmBlocked
+                ? 'bg-slate-500/70 shadow-none cursor-not-allowed opacity-60'
+                : 'bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] shadow-emerald-600/30 cursor-pointer'
+            ]"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
             <span>Gunakan Foto Ini & Lanjut</span>
@@ -501,6 +572,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { getVideoFaceDetector, evaluateFaceDetection, validateStaticSelfieFile } from '@/utils/faceValidator';
 
 const props = defineProps({
   documentLabel: {
@@ -579,6 +651,33 @@ const isSelfie = computed(() => {
   if (props.captureMode === 'user') return true;
   const label = (props.documentLabel || '').toLowerCase();
   return label.includes('selfie') || label.includes('wajah') || label.includes('face');
+});
+
+const isSelfieModeActive = computed(() => {
+  return frameMode.value === 'selfie' || isSelfie.value;
+});
+
+const faceDetectorReady = ref(false);
+const faceDetectorError = ref(false);
+const faceStatus = ref({
+  valid: false,
+  status: 'init',
+  message: 'Posisikan seluruh wajah di dalam bingkai oval.',
+});
+const isValidatingCaptured = ref(false);
+const capturedValidation = ref(null);
+let faceLoopTimer = null;
+let lastVideoTime = -1;
+
+const isShutterBlocked = computed(() => {
+  return isSelfieModeActive.value && faceDetectorReady.value && !faceStatus.value.valid;
+});
+
+const isConfirmBlocked = computed(() => {
+  if (!isSelfieModeActive.value) return false;
+  if (isValidatingCaptured.value) return true;
+  if (capturedValidation.value && !capturedValidation.value.valid) return true;
+  return false;
 });
 
 const isSelfieModeAvailable = computed(() => {
@@ -738,9 +837,54 @@ async function startCamera() {
 
   isCameraActive.value = true;
   isStartingCamera.value = false;
+
+  if (isSelfieModeActive.value) {
+    startFaceDetectionLoop();
+  }
+}
+
+function stopFaceDetectionLoop() {
+  if (faceLoopTimer) {
+    clearInterval(faceLoopTimer);
+    faceLoopTimer = null;
+  }
+}
+
+async function startFaceDetectionLoop() {
+  stopFaceDetectionLoop();
+  faceDetectorError.value = false;
+
+  try {
+    const detector = await getVideoFaceDetector();
+    faceDetectorReady.value = true;
+
+    faceLoopTimer = setInterval(() => {
+      if (!isCameraActive.value || capturedBlob.value || !isSelfieModeActive.value) return;
+      const video = videoRef.value;
+      if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+      if (video.currentTime === lastVideoTime) return;
+      lastVideoTime = video.currentTime;
+
+      try {
+        const result = detector.detectForVideo(video, performance.now());
+        faceStatus.value = evaluateFaceDetection(
+          result?.detections || [],
+          video.videoWidth,
+          video.videoHeight
+        );
+      } catch (detErr) {
+        // Ignore transient frame errors
+      }
+    }, 250);
+  } catch (err) {
+    console.warn('Face detector failed to initialize, falling back to manual mode:', err);
+    faceDetectorReady.value = false;
+    faceDetectorError.value = true;
+  }
 }
 
 function stopCamera() {
+  stopFaceDetectionLoop();
   if (mediaStream.value) {
     mediaStream.value.getTracks().forEach((track) => track.stop());
     mediaStream.value = null;
@@ -753,8 +897,35 @@ function toggleCameraFacing() {
   startCamera();
 }
 
+async function runCapturedSelfieValidation(file) {
+  if (!isSelfieModeActive.value) {
+    capturedValidation.value = null;
+    return;
+  }
+  isValidatingCaptured.value = true;
+  capturedValidation.value = null;
+  try {
+    capturedValidation.value = await validateStaticSelfieFile(file);
+  } catch (err) {
+    console.warn('Static selfie validation fallback:', err);
+    // Allow fallback if WASM cannot run on this browser
+    capturedValidation.value = { valid: true, status: 'fallback', message: '' };
+  } finally {
+    isValidatingCaptured.value = false;
+  }
+}
+
+watch(isSelfieModeActive, (active) => {
+  if (active && isCameraActive.value && !capturedBlob.value) {
+    startFaceDetectionLoop();
+  } else if (!active) {
+    stopFaceDetectionLoop();
+  }
+});
+
 async function takeSnapshot() {
   if (!videoRef.value || !canvasRef.value) return;
+  if (isShutterBlocked.value) return;
 
   const video = videoRef.value;
   const canvas = canvasRef.value;
@@ -767,8 +938,8 @@ async function takeSnapshot() {
   let sw = vw;
   let sh = vh;
 
-  // Auto-Crop tightly to the green guide frame
-  if (guideFrameRef.value) {
+  // Auto-Crop tightly to the green guide frame ONLY for documents (never tight-crop selfies)
+  if (guideFrameRef.value && !isSelfieModeActive.value) {
     try {
       const videoRect = video.getBoundingClientRect();
       const guideRect = guideFrameRef.value.getBoundingClientRect();
@@ -842,11 +1013,14 @@ async function takeSnapshot() {
     // Store in memory for instant high-res preview
     capturedBlob.value = rawFile;
     previewUrl.value = URL.createObjectURL(rawFile);
+    runCapturedSelfieValidation(rawFile);
   }, 'image/jpeg', 0.94);
 }
 
 function retakePhoto() {
   capturedBlob.value = null;
+  capturedValidation.value = null;
+  isValidatingCaptured.value = false;
   if (previewUrl.value) {
     URL.revokeObjectURL(previewUrl.value);
     previewUrl.value = null;
@@ -868,10 +1042,11 @@ function handleNativeFilePicked(e) {
 
   capturedBlob.value = file;
   previewUrl.value = URL.createObjectURL(file);
+  runCapturedSelfieValidation(file);
 }
 
 function confirmPhoto() {
-  if (!capturedBlob.value) return;
+  if (!capturedBlob.value || isConfirmBlocked.value) return;
 
   emit('captured', capturedBlob.value);
   closeModal();

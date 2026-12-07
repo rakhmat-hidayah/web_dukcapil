@@ -344,7 +344,7 @@
                 <ul class="space-y-1 pl-1 text-[10.5px] sm:text-[11px] leading-relaxed">
                   <li class="flex items-start gap-1.5">
                     <span class="text-emerald-500 font-bold shrink-0">✓</span>
-                    <span>Wajah menghadap lurus ke depan dan tampak jelas (tidak terpotong).</span>
+                    <span>Seluruh wajah (dari dahi, mata, hidung, mulut, hingga dagu) tampak penuh, menghadap lurus ke depan, dan tidak terlalu dekat/terpotong.</span>
                   </li>
                   <li class="flex items-start gap-1.5">
                     <span class="text-emerald-500 font-bold shrink-0">✓</span>
@@ -474,7 +474,7 @@
       v-if="showCameraModal"
       document-label="Foto Selfie Wajah Pemohon (Pendaftaran Akun)"
       capture-mode="user"
-      capture-hint="Posisikan wajah Anda tepat di dalam bingkai panduan kamera. Foto selfie hanya digunakan untuk verifikasi akun dan akan otomatis terhapus setelah verifikasi."
+      capture-hint="Posisikan seluruh wajah Anda (dari dahi hingga dagu) tepat di dalam bingkai panduan kamera. Jangan terlalu dekat agar wajah tidak terpotong."
       :is-representative="false"
       @close="showCameraModal = false"
       @captured="handleCameraCaptured"

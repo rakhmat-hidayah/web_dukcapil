@@ -41,14 +41,14 @@ class SecurityHeaders
 
         $cspParts = [
             "default-src 'self';",
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://cdn.tailwindcss.com;",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net https://static.cloudflareinsights.com https://cdn.tailwindcss.com;",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://cdn.tailwindcss.com;",
             "img-src 'self' data: blob: https://images.unsplash.com"
                 . " https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org"
                 . " https://c.tile.openstreetmap.org"
                 . " https://i.ytimg.com https://img.youtube.com;",
             "font-src 'self' https://fonts.gstatic.com;",
-            "connect-src 'self' https://cloudflareinsights.com"
+            "connect-src 'self' blob: https://cloudflareinsights.com"
                 . " https://a.tile.openstreetmap.org https://b.tile.openstreetmap.org"
                 . " https://c.tile.openstreetmap.org;",
             "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com;",
