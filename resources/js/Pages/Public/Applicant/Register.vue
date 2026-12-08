@@ -344,7 +344,7 @@
                 <ul class="space-y-1 pl-1 text-[10.5px] sm:text-[11px] leading-relaxed">
                   <li class="flex items-start gap-1.5">
                     <span class="text-emerald-500 font-bold shrink-0">✓</span>
-                    <span>Seluruh wajah (dari dahi, mata, hidung, mulut, hingga dagu) tampak penuh, menghadap lurus ke depan, dan tidak terlalu dekat/terpotong.</span>
+                    <span>Seluruh wajah (dari dahi, mata, hidung, mulut, hingga dagu) tampak penuh, kedua mata terbuka melihat kamera, menghadap lurus ke depan, dan tidak terlalu dekat/terpotong.</span>
                   </li>
                   <li class="flex items-start gap-1.5">
                     <span class="text-emerald-500 font-bold shrink-0">✓</span>

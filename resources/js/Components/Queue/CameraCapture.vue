@@ -426,7 +426,7 @@
               v-else-if="capturedValidation && capturedValidation.valid"
               class="bg-emerald-950/90 backdrop-blur-md text-emerald-200 border border-emerald-400/60 px-4 py-2 rounded-2xl text-[11px] sm:text-xs font-bold shadow-xl text-center"
             >
-              ✓ Wajah penuh terverifikasi! Silakan lanjutkan.
+              ✓ Wajah penuh & mata terbuka terverifikasi! Silakan lanjutkan.
             </div>
           </div>
 
@@ -572,7 +572,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
-import { getVideoFaceDetector, evaluateFaceDetection, validateStaticSelfieFile } from '@/utils/faceValidator';
+import { getVideoFaceLandmarker, evaluateFaceLandmarks, validateStaticSelfieFile } from '@/utils/faceValidator';
 
 const props = defineProps({
   documentLabel: {
@@ -855,7 +855,7 @@ async function startFaceDetectionLoop() {
   faceDetectorError.value = false;
 
   try {
-    const detector = await getVideoFaceDetector();
+    const landmarker = await getVideoFaceLandmarker();
     faceDetectorReady.value = true;
 
     faceLoopTimer = setInterval(() => {
@@ -866,16 +866,12 @@ async function startFaceDetectionLoop() {
       lastVideoTime = video.currentTime;
 
       try {
-        const result = detector.detectForVideo(video, performance.now());
-        faceStatus.value = evaluateFaceDetection(
-          result?.detections || [],
-          video.videoWidth,
-          video.videoHeight
-        );
+        const result = landmarker.detectForVideo(video, performance.now());
+        faceStatus.value = evaluateFaceLandmarks(result);
       } catch (detErr) {
         // Ignore transient frame errors
       }
-    }, 250);
+    }, 280);
   } catch (err) {
     console.warn('Face detector failed to initialize, falling back to manual mode:', err);
     faceDetectorReady.value = false;
